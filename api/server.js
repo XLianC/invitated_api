@@ -6,32 +6,38 @@ const morgan = require('morgan');
 const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
+
+// Middleware
 app.use(express.json());
 app.use(cors());
 app.use(helmet());
 app.use(morgan('dev'));
 
-// Supabase client
+// Supabase PUBLIC client (anon key)
 const supabase = createClient(
   process.env.SUPABASE_URL,
-  process.env.SUPABASE_KEY
+  process.env.SUPABASE_ANON_KEY
 );
 
 // Routes
-// IMPORTANT: path must go one level up from /api/server.js
 const rsvpRouter = require('../routes/rsvps')(supabase);
+const adminRoutes = require('../routes/admin');
 
 app.use('/api/rsvps', rsvpRouter);
+app.use('/api/admin', adminRoutes);
 
-// Root route
+// Root
 app.get('/', (req, res) => {
   res.send('Wedding RSVP API is running on Vercel 🚀');
 });
 
+// Local dev only
 if (require.main === module) {
   const PORT = process.env.PORT || 3000;
-  app.listen(PORT, () => console.log(`🚀 Local server running on port ${PORT}`));
+  app.listen(PORT, () =>
+    console.log(`🚀 Local server running on port ${PORT}`)
+  );
 }
 
-// 🚀 Vercel requires export, NOT app.listen()
+// REQUIRED for Vercel
 module.exports = app;

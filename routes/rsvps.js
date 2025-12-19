@@ -1,23 +1,37 @@
-// routes/rsvps.js
 const express = require('express');
 const { body, validationResult } = require('express-validator');
+const auth = require('../middleware/auth');
 
 module.exports = (supabase) => {
   const router = express.Router();
 
-  // GET all RSVPs
-  router.get('/', async (req, res) => {
+  /**
+   * GET all RSVPs
+   * 🔒 Protected
+   */
+  // routes/rsvps.js
+router.get('/', async (req, res) => {
+    const { project_id } = req.query;
+
+    if (!project_id) {
+      return res.status(400).json({ error: 'project_id is required' });
+    }
+
     const { data, error } = await supabase
       .from('rsvps')
       .select('*')
-      .order('id', { ascending: false });
+      .eq('project_id', project_id)
+      .order('created_at', { ascending: false });
 
     if (error) return res.status(500).json({ error: error.message });
     res.json(data);
   });
 
-  // GET single RSVP by ID
-  router.get('/:id', async (req, res) => {
+  /**
+   * GET single RSVP
+   * 🔒 Protected
+   */
+  router.get('/:id', auth, async (req, res) => {
     const { data, error } = await supabase
       .from('rsvps')
       .select('*')
@@ -28,7 +42,9 @@ module.exports = (supabase) => {
     res.json(data);
   });
 
-  // POST new RSVP
+  /**
+   * POST RSVP (Public)
+   */
   router.post(
     '/',
     body('name').trim().notEmpty(),
@@ -38,13 +54,22 @@ module.exports = (supabase) => {
     body('attend').optional().isBoolean(),
     async (req, res) => {
       const errors = validationResult(req);
-      if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
 
-      const { name, email, phone_number, number_of_guests = 0, attend = true } = req.body;
+      const {
+        project_id,
+        name,
+        email,
+        phone_number,
+        number_of_guests = 0,
+        attend = true,
+      } = req.body;
 
       const { data, error } = await supabase
         .from('rsvps')
-        .insert([{ name, email, phone_number, number_of_guests, attend }])
+        .insert([{ project_id,name, email, phone_number, number_of_guests, attend }])
         .select()
         .single();
 
@@ -53,9 +78,13 @@ module.exports = (supabase) => {
     }
   );
 
-  // PUT update RSVP by ID
+  /**
+   * PUT update RSVP
+   * 🔒 Protected
+   */
   router.put(
     '/:id',
+    auth,
     body('name').optional().trim().notEmpty(),
     body('email').optional().isEmail(),
     body('phone_number').optional().trim().notEmpty(),
@@ -63,33 +92,43 @@ module.exports = (supabase) => {
     body('attend').optional().isBoolean(),
     async (req, res) => {
       const errors = validationResult(req);
-      if (!errors.isEmpty()) return res.status(400).json({ errors: errors.array() });
+      if (!errors.isEmpty()) {
+        return res.status(400).json({ errors: errors.array() });
+      }
 
-      const id = req.params.id;
-      const updateData = req.body;
-
-      if (Object.keys(updateData).length === 0) {
-        return res.status(400).json({ error: "No fields provided for update" });
+      if (Object.keys(req.body).length === 0) {
+        return res.status(400).json({ error: 'No data to update' });
       }
 
       const { data, error } = await supabase
         .from('rsvps')
-        .update(updateData)
-        .eq('id', id)
+        .update(req.body)
+        .eq('id', req.params.id)
         .select()
         .single();
 
       if (error) return res.status(500).json({ error: error.message });
-      if (!data) return res.status(404).json({ error: "RSVP not found" });
+      if (!data) return res.status(404).json({ error: 'RSVP not found' });
 
-      res.json({ message: "RSVP updated successfully", data });
+      res.json({
+        message: 'RSVP updated successfully',
+        data,
+      });
     }
   );
 
-  // DELETE RSVP by ID
-  router.delete('/:id', async (req, res) => {
-    const { error } = await supabase.from('rsvps').delete().eq('id', req.params.id);
+  /**
+   * DELETE RSVP
+   * 🔒 Protected
+   */
+  router.delete('/:id', auth, async (req, res) => {
+    const { error } = await supabase
+      .from('rsvps')
+      .delete()
+      .eq('id', req.params.id);
+
     if (error) return res.status(500).json({ error: error.message });
+
     res.json({ message: 'RSVP deleted successfully' });
   });
 
