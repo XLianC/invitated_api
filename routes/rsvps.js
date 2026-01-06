@@ -33,10 +33,9 @@ router.get('/', async (req, res) => {
    */
   router.get('/:id', auth, async (req, res) => {
     const { data, error } = await supabase
-      .from('rsvps')
-      .select('*')
-      .eq('id', req.params.id)
-      .single();
+    .from("rsvps")
+    .select("*")
+    .eq("project_id", req.params.id);
 
     if (error) return res.status(404).json({ error: error.message });
     res.json(data);
